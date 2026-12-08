@@ -1,0 +1,631 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>awzeal — A micro-OS with an LLM in ring 0</title>
+  <meta name="description" content="A micro-OS with an LLM in ring 0, deployable as a container. ZealOS with Qwen3-0.6B and Bonsai 2.5 27B running directly inside the kernel — no Linux underneath, no host inference, no network call.">
+  <meta property="og:title" content="awzeal — A micro-OS with an LLM in ring 0">
+  <meta property="og:description" content="A micro-OS with an LLM in ring 0, deployable as a container. ZealOS with Qwen3-0.6B and Bonsai 2.5 27B running directly inside the kernel — no Linux underneath, no host inference, no network call.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://aitherium.github.io/awzeal/">
+  <meta name="theme-color" content="#07080B">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cpolygon points='256,110 390,350 122,350' fill='none' stroke='%235EC9CC' stroke-width='30' stroke-linejoin='round'/%3E%3Ccircle cx='256' cy='262' r='50' fill='%235EC9CC'/%3E%3Ccircle cx='256' cy='262' r='24' fill='%2307080B'/%3E%3C/svg%3E">
+  <style>
+/* Aitherium Obsidian Family Style — self-contained, zero external CDNs */
+:root {
+  --bg: #07080B;
+  --surface: #0C0E13;
+  --surface-2: #11141C;
+  --ink: #EDEFF5;
+  --dim: rgba(237, 239, 245, 0.64);
+  --faint: rgba(237, 239, 245, 0.38);
+  --hairline: rgba(255, 255, 255, 0.08);
+  --hairline-strong: rgba(255, 255, 255, 0.14);
+  --accent: #5EC9CC;
+  --accent-glow: rgba(94, 201, 204, 0.32);
+  --accent-wash: rgba(94, 201, 204, 0.10);
+  --sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+  --radius: 12px;
+  --radius-sm: 8px;
+  --maxw: 1080px;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--sans);
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--ink);
+  padding-bottom: 76px;
+}
+
+a {
+  color: var(--accent);
+  text-decoration: none;
+}
+a:hover {
+  text-decoration: underline;
+}
+
+/* Top menubar matching Aitherium Family Kit */
+.fk-menubar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  height: 46px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 20px;
+  background: rgba(7, 8, 11, 0.94);
+  border-bottom: 1px solid var(--hairline);
+}
+.fk-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink);
+  font: 600 14px/1 var(--sans);
+  letter-spacing: -0.01em;
+}
+.fk-brand:hover { text-decoration: none; color: var(--ink); }
+.fk-sp { flex: 1; }
+.fk-links {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.fk-links a {
+  font: 400 13px/1 var(--sans);
+  color: var(--dim);
+}
+.fk-links a:hover {
+  color: var(--ink);
+  text-decoration: none;
+}
+.fk-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 28px;
+  padding: 0 13px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--bg);
+  font: 500 12px/1 var(--mono);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.fk-pill:hover {
+  text-decoration: none;
+  color: var(--bg);
+  box-shadow: 0 0 0 3px var(--accent-wash);
+}
+
+/* Main Obsidian OS window */
+.fk-shell {
+  max-width: var(--maxw);
+  margin: 24px auto 0;
+  padding: 0 16px;
+}
+.fk-window {
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow: hidden;
+}
+.fk-titlebar {
+  position: relative;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 44px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--hairline);
+}
+.fk-titlebar::before {
+  content: "";
+  position: absolute;
+  left: 16px;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  margin-top: -5px;
+  border-radius: 50%;
+  border: 1px solid var(--faint);
+}
+.fk-title {
+  font: 400 12px/1 var(--mono);
+  color: var(--dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fk-title b {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+/* Hero */
+.hero {
+  padding: 40px 36px 32px;
+  border-bottom: 1px solid var(--hairline);
+  background: var(--surface);
+}
+.hero-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: 500 11px/1 var(--mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: 14px;
+}
+.hero-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 8px var(--accent-glow);
+}
+.hero h1 {
+  margin: 0 0 12px;
+  font: 600 clamp(2rem, 4.2vw, 3rem)/1.12 var(--sans);
+  letter-spacing: -0.03em;
+  color: var(--ink);
+}
+.hero-tagline {
+  margin: 0 0 22px;
+  max-width: 72ch;
+  font: 400 clamp(1rem, 1.6vw, 1.15rem)/1.55 var(--sans);
+  color: var(--dim);
+}
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 22px;
+}
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 6px;
+  background: var(--bg);
+  border: 1px solid var(--hairline);
+  font: 400 12px/1 var(--mono);
+  color: var(--dim);
+}
+.badge b {
+  color: var(--ink);
+  font-weight: 500;
+}
+.hero-cmd {
+  margin: 0 0 22px;
+  padding: 14px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  border: 1px solid var(--hairline-strong);
+  font: 400 13px/1.55 var(--mono);
+  color: var(--ink);
+  overflow-x: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.hero-cmd code {
+  background: none;
+  padding: 0;
+  border: 0;
+  color: var(--ink);
+  font-family: var(--mono);
+  white-space: pre;
+}
+.hero-cmd .prompt {
+  color: var(--accent);
+  user-select: none;
+  margin-right: 8px;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 16px;
+  border-radius: var(--radius-sm);
+  font: 500 13px/1 var(--mono);
+  border: 1px solid var(--hairline-strong);
+  background: var(--bg);
+  color: var(--ink);
+  text-decoration: none;
+}
+.btn:hover {
+  text-decoration: none;
+  border-color: var(--accent);
+  color: var(--ink);
+}
+.btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--bg);
+}
+.btn-primary:hover {
+  color: var(--bg);
+  box-shadow: 0 0 0 3px var(--accent-wash);
+}
+
+/* Rendered README body */
+.readme {
+  padding: 32px 36px 40px;
+  background: var(--surface);
+}
+.readme > :first-child { margin-top: 0; }
+.readme h1, .readme h2, .readme h3, .readme h4 {
+  color: var(--ink);
+  font-family: var(--sans);
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+  margin-top: 1.8em;
+  margin-bottom: 0.6em;
+}
+.readme h1 {
+  font-size: 1.7rem;
+  padding-bottom: 0.4em;
+  border-bottom: 1px solid var(--hairline);
+}
+.readme h2 {
+  font-size: 1.3rem;
+  padding-bottom: 0.35em;
+  border-bottom: 1px solid var(--hairline);
+}
+.readme h3 { font-size: 1.08rem; }
+.readme p, .readme li {
+  color: rgba(237, 239, 245, 0.86);
+  font-size: 0.96rem;
+}
+.readme ul, .readme ol {
+  padding-left: 1.5rem;
+}
+.readme li + li {
+  margin-top: 0.35rem;
+}
+.readme strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+.readme code {
+  font-family: var(--mono);
+  font-size: 0.86em;
+  background: var(--bg);
+  border: 1px solid var(--hairline);
+  border-radius: 5px;
+  padding: 0.14em 0.42em;
+  color: var(--ink);
+}
+.readme pre, .readme .highlight pre {
+  background: var(--bg);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-sm);
+  padding: 14px 16px;
+  overflow-x: auto;
+  font: 400 13px/1.55 var(--mono);
+  color: var(--ink);
+  margin: 14px 0;
+}
+.readme pre code {
+  background: none;
+  border: 0;
+  padding: 0;
+  font-size: inherit;
+}
+.readme .pl-c { color: var(--faint); }
+.readme .pl-s, .readme .pl-pds { color: var(--accent); }
+.readme img {
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--hairline);
+  display: block;
+  margin: 16px 0;
+}
+.readme table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 16px 0;
+  font-size: 0.92rem;
+  background: var(--bg);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+.readme th, .readme td {
+  text-align: left;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--hairline);
+  vertical-align: top;
+}
+.readme th {
+  font: 500 12px/1.3 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--dim);
+  background: var(--surface-2);
+}
+.readme tr:last-child td {
+  border-bottom: 0;
+}
+.readme blockquote {
+  margin: 16px 0;
+  padding: 10px 16px;
+  border-left: 3px solid var(--accent);
+  background: var(--bg);
+  color: var(--dim);
+}
+
+/* Footer */
+.site-footer {
+  max-width: var(--maxw);
+  margin: 18px auto 0;
+  padding: 18px 20px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius);
+  background: var(--surface);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font: 400 12px/1.5 var(--mono);
+  color: var(--dim);
+}
+.site-footer a { color: var(--dim); }
+.site-footer a:hover { color: var(--accent); }
+
+/* Bottom dock matching Aitherium Family Kit */
+.fk-dock {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 40;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  min-height: 50px;
+  padding: 6px 12px calc(6px + env(safe-area-inset-bottom));
+  background: var(--bg);
+  border-top: 1px solid var(--hairline);
+  overflow-x: auto;
+}
+.fk-dock a {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 8px;
+  font: 400 12px/1 var(--mono);
+  color: var(--dim);
+  white-space: nowrap;
+}
+.fk-dock a:hover {
+  color: var(--ink);
+  background: var(--surface);
+  text-decoration: none;
+}
+.fk-dock a[aria-current="page"] {
+  color: var(--ink);
+}
+.fk-dock a[aria-current="page"]::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 2px;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+@media (max-width: 680px) {
+  .fk-links { display: none; }
+  .hero { padding: 26px 20px 22px; }
+  .readme { padding: 22px 20px 28px; }
+  .readme table { display: block; overflow-x: auto; }
+}
+
+  </style>
+</head>
+<body>
+  <header class="fk-menubar">
+    <a class="fk-brand" href="https://aitherium.github.io/awzeal/">
+      <svg class="fk-mark" viewBox="0 0 512 512" width="20" height="20" aria-hidden="true"><polygon points="256,110 390,350 122,350" fill="none" stroke="#5EC9CC" stroke-width="30" stroke-linejoin="round"/><circle cx="256" cy="262" r="50" fill="#5EC9CC"/><circle cx="256" cy="262" r="24" fill="#07080B"/></svg>
+      <span>Aitherium / awzeal</span>
+    </a>
+    <span class="fk-sp"></span>
+    <nav class="fk-links" aria-label="Primary">
+      <a href="#readme">README</a>
+      <a href="https://github.com/Aitherium/awzeal">GitHub</a>
+      <a href="https://github.com/Aitherium/awzeal/releases">Releases</a>
+      <a href="https://aitherium.com">Aitherium</a>
+    </nav>
+    <a class="fk-pill" href="https://github.com/Aitherium/awzeal">source</a>
+  </header>
+
+  <main class="fk-shell">
+    <section class="fk-window" aria-label="awzeal">
+      <div class="fk-titlebar">
+        <span class="fk-title"><b>awzeal</b> — aitherium.github.io/awzeal (ai)</span>
+      </div>
+
+      <div class="hero">
+        <div class="hero-kicker"><span class="hero-dot"></span>Aitherium · Ring-0 Kernel Inference</div>
+        <h1>awzeal</h1>
+        <p class="hero-tagline">A micro-OS with an LLM in ring 0, deployable as a container. ZealOS with Qwen3-0.6B and Bonsai 2.5 27B running directly inside the kernel — no Linux underneath, no host inference, no network call.</p>
+        <div class="badges">
+          <span class="badge"><span>lang</span><b>HolyC / x86-64 AVX2</b></span>
+          <span class="badge"><span>license</span><b>Unlicense</b></span>
+          <span class="badge"><span>release</span><b>v1.0.0</b></span>
+          <span class="badge"><span>image</span><b>ghcr.io/aitherium/awzeal</b></span>
+        </div>
+        <div class="hero-cmd" role="region" aria-label="Quick start command">
+          <code><span class="prompt">$</span>podman run -it --device /dev/kvm ghcr.io/aitherium/awzeal</code>
+        </div>
+        <div class="actions">
+          <a class="btn btn-primary" href="#readme">Run Container</a>
+          <a class="btn" href="https://github.com/Aitherium/awzeal">GitHub Repository</a>
+          <a class="btn" href="https://github.com/Aitherium/awzeal/releases">Releases</a>
+        </div>
+      </div>
+
+      <article id="readme" class="readme">
+<!-- README:START -->
+<h1 dir="auto">awzeal</h1>
+<p dir="auto">A micro-OS with an LLM in ring 0, deployable as a container. awzeal is ZealOS with the model running inside the kernel. You boot it and the OS answers questions. There is no Linux under it, no host doing the work, and no network call. The tokens come from the CPU, inside ZealOS.</p>
+<p dir="auto"><a target="_blank" rel="noopener noreferrer" href="https://raw.githubusercontent.com/Aitherium/awzeal/ai/aipack/evidence/p3-answers.png"><img src="https://raw.githubusercontent.com/Aitherium/awzeal/ai/aipack/evidence/p3-answers.png" alt="awzeal answering on the console" style="max-width: 100%;"></a></p>
+<p dir="auto">Measured 2026-11-26 on QEMU KVM, Ryzen 9 9950X3D (single-core run shown; 4 cores do 25-32 tok/s):</p>
+<pre class="notranslate"><code class="notranslate">[AILLM] ready: engine 552640 B, model 613 MiB, ctx 1024, vocab 151936, load 102.59s
+The capital of France is Paris.
+ZLOUT-END prefill=24 tok 1.34s decode=7 tok 1.88s (3.72 tok/s) ctx=31/1024
+The capital of Germany is Berlin.          &lt;- follow-up turn, same KV cache
+ZLOUT-END prefill=20 tok 0.47s decode=7 tok 0.37s (18.96 tok/s) ctx=60/1024
+</code></pre>
+<p dir="auto">Bonsai 2.5 27B, inside ZealOS (12 GB guest, one core):</p>
+<pre class="notranslate"><code class="notranslate">[AIBONSAI] ready: engine 1121152 B, model 7 parts 6917 MiB, ctx 2048, vocab 248320, arena 300 MiB, load 1229.81s
+The capital of France is **Paris**.
+The capital of Germany is **Berlin**.        &lt;- follow-up turn, same state
+ZLOUT-END prefill=20 tok 13.30s decode=8 tok 7.71s (1.04 tok/s) ctx=57/2048
+</code></pre>
+<p dir="auto">awzeal is a fork of <a href="https://github.com/Zeal-Operating-System/ZealOS">ZealOS</a>, which is itself a modernized fork of TempleOS. The upstream README is kept in <a href="https://github.com/Aitherium/awzeal/blob/ai/UPSTREAM-README.md">UPSTREAM-README.md</a>.</p>
+<h2 dir="auto">Run it</h2>
+<div class="highlight highlight-source-shell" dir="auto"><pre class="notranslate">podman run -it --device /dev/kvm ghcr.io/aitherium/awzeal
+<span class="pl-c"><span class="pl-c">#</span> or: docker run -it --device /dev/kvm ghcr.io/aitherium/awzeal</span></pre></div>
+<p dir="auto">The container boots the awzeal ISO under QEMU/KVM and wires the guest's COM1 to your terminal. You get an <code class="notranslate">awzeal&gt;</code> chat prompt. Every token is computed inside ZealOS. One-shot mode is for scripts:</p>
+<div class="highlight highlight-source-shell" dir="auto"><pre class="notranslate">podman run --rm --device /dev/kvm -e AWZEAL_PROMPT=<span class="pl-s"><span class="pl-pds">"</span>Write one sentence about operating systems.<span class="pl-pds">"</span></span> ghcr.io/aitherium/awzeal</pre></div>
+<p dir="auto"><code class="notranslate">AWZEAL_SMP</code> sets the cores (default: min(host, 8)) and <code class="notranslate">AWZEAL_RAM</code> the guest RAM (default <code class="notranslate">4G</code>). Without <code class="notranslate">/dev/kvm</code> it falls back to TCG, which works but is slow. Build it yourself with <code class="notranslate">podman build -f image/Containerfile -t awzeal .</code></p>
+<h2 dir="auto">What works today</h2>
+<markdown-accessiblity-table><table role="table">
+<thead>
+<tr>
+<th>piece</th>
+<th>status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Qwen3-0.6B (Q8_0) inference in ring 0</td>
+<td><strong>works</strong>: multi-turn chat with a retained KV cache, about 19 tok/s on one core</td>
+</tr>
+<tr>
+<td><code class="notranslate">AIAsk(prompt)</code> / <code class="notranslate">AIChat</code> from the ZealOS shell</td>
+<td><strong>works</strong></td>
+</tr>
+<tr>
+<td>Boot-to-answer autostart from the live ISO</td>
+<td><strong>works</strong>: the autostart mounts the AI-pack SATA disk and runs it</td>
+</tr>
+<tr>
+<td>Answers mirrored to COM1 (<code class="notranslate">ZLOUT-BEGIN</code> / <code class="notranslate">ZLOUT-END</code>)</td>
+<td><strong>works</strong>: this is how CI and the host scripts verify a run</td>
+</tr>
+<tr>
+<td>Container image (<code class="notranslate">ghcr.io/aitherium/awzeal</code>)</td>
+<td><strong>works</strong>: boot to chat in one <code class="notranslate">podman run</code>; CI builds it, smoke-tests it under KVM and publishes it</td>
+</tr>
+<tr>
+<td>Spawned agents think locally (AgentForge -&gt; AgentTick -&gt; InferQueue)</td>
+<td><strong>works</strong>: <code class="notranslate">worker#0</code> answers through its own capability token</td>
+</tr>
+<tr>
+<td>Multi-core inference</td>
+<td><strong>works</strong>: workers pinned to every core; 4 cores reach 25-32 tok/s</td>
+</tr>
+<tr>
+<td>Agent inference through the kernel <code class="notranslate">InferQueue</code></td>
+<td><strong>works</strong>: FluxIDT + CapEngine + InferQueue JIT-compile at boot (<code class="notranslate">AIKERNEL.ZC</code>); a capability-checked <code class="notranslate">InferSync</code> from agent 1 completes on the <code class="notranslate">LOCAL_CPU</code> backend</td>
+</tr>
+<tr>
+<td>Syscall (INT 0x80 ring-3 gate; needs a rebuilt kernel)</td>
+<td>source is in <code class="notranslate">src/Kernel</code>; the full fork-kernel build is not proven yet. The performance table in <a href="https://github.com/Aitherium/awzeal/blob/ai/ZEALOS-AI.md">ZEALOS-AI.md</a> is a design target, not a measurement</td>
+</tr>
+<tr>
+<td>Bonsai 2.5 27B (ternary, <code class="notranslate">qwen35</code> hybrid architecture) in ring 0</td>
+<td><strong>works</strong>: <code class="notranslate">aipack/bonsai</code> (freestanding C engine, PQ2_0 + Hadamard, Gated DeltaNet + gated attention; token-exact against llama.cpp). Inside ZealOS on a 12 GB guest it answers "The capital of France is <strong>Paris</strong>." and then "...Germany is <strong>Berlin</strong>." at 1.04 tok/s on one core (<a href="https://raw.githubusercontent.com/Aitherium/awzeal/ai/aipack/evidence/bz-answers.png">screen</a>)</td>
+</tr>
+</tbody>
+</table></markdown-accessiblity-table>
+<h2 dir="auto">How it works</h2>
+<p dir="auto">The engine is <a href="https://github.com/alesha-pro/llm.asm">llm.asm</a>'s Qwen3 forward pass, written in pure x86-64 AVX2/FMA assembly. We wrap it as a flat, position-independent blob (<code class="notranslate">ENGINE.BIN</code>) with a HolyC calling convention, so ZealOS code calls it through plain function pointers. ZealOS never turns AVX on, so every entry point enables it (CR4.OSXSAVE plus XCR0) on whatever core it lands on.</p>
+<p dir="auto"><code class="notranslate">AILLM.ZC</code> is the HolyC side. It loads the engine and the model into memory, binds the entry points and streams tokens to the console. Everything is in <a href="https://github.com/Aitherium/awzeal/blob/ai/aipack/README.md"><code class="notranslate">aipack/</code></a>.</p>
+<pre class="notranslate"><code class="notranslate">ZealOS shell / agent
+   |  AIAsk("...")                       HolyC  (aipack/zealos/AILLM.ZC)
+   v
+ENGINE.BIN  ZlBegin -&gt; ZlNext ... -&gt; ZlEnd    x86-64 AVX2  (aipack/engine/zeal_glue.asm + llm.asm)
+   |
+   v
+QWEN3.BIN  (.asmbin, 614 MiB, read from the FAT32 AI-pack disk)
+</code></pre>
+<h2 dir="auto">Develop it</h2>
+<p dir="auto">You need a Linux host with KVM, podman and QEMU, and a CPU with AVX2 + FMA + F16C.</p>
+<div class="highlight highlight-source-shell" dir="auto"><pre class="notranslate">bash aipack/host/fetch-and-export.sh          <span class="pl-c"><span class="pl-c">#</span> Qwen3-0.6B -&gt; .asmbin</span>
+bash aipack/host/z.sh engine                  <span class="pl-c"><span class="pl-c">#</span> build ENGINE.BIN</span>
+bash aipack/host/z.sh disk                    <span class="pl-c"><span class="pl-c">#</span> FAT32 AI-pack disk</span>
+bash aipack/host/z.sh iso                     <span class="pl-c"><span class="pl-c">#</span> live ISO with the AI autostart</span>
+bash aipack/host/z.sh run @aipack/steps/proof.txt</pre></div>
+<p dir="auto">The full walkthrough and the traps we hit are in <a href="https://github.com/Aitherium/awzeal/blob/ai/aipack/README.md">aipack/README.md</a>.</p>
+<h2 dir="auto">Roadmap</h2>
+<ol dir="auto">
+<li>Bake the AI layer into a rebuilt kernel (Syscall, agent scheduler on the timer ISR).</li>
+<li>Spread Bonsai 27B across every core (today it is one core, about 1 tok/s), cut its 20-minute weight load, and ship it as an <code class="notranslate">awzeal:bonsai</code> image variant.</li>
+</ol>
+<h2 dir="auto">Credits and licences</h2>
+<ul dir="auto">
+<li>ZealOS / TempleOS: public domain (Unlicense). See <a href="https://github.com/Aitherium/awzeal/blob/ai/LICENSE">LICENSE</a>.</li>
+<li>llm.asm: MIT, (c) alesha-pro. The engine sources are fetched at build time.</li>
+<li>Qwen3-0.6B: Apache-2.0, Qwen team. The weights are downloaded at build time and never committed.</li>
+<li>awzeal additions: Aitherium.</li>
+<li>Ternary-Bonsai-2.5-27B: PrismML. The weights are not included.</li>
+</ul>
+<!-- README:END -->
+      </article>
+    </section>
+
+    <footer class="site-footer">
+      <span>Built from this repo's README — edit README.md and push to update.</span>
+      <span><a href="https://github.com/Aitherium/awzeal">Aitherium/awzeal</a> · Aitherium Obsidian</span>
+    </footer>
+  </main>
+
+  <nav class="fk-dock" aria-label="Aitherium family">
+  <a href="https://aitherium.com">aitherium.com</a>
+  <a href="https://aitherium.github.io/awnix/">awnix</a>
+  <a href="https://aitherium.github.io/awseal/">awseal</a>
+  <a href="https://aitherium.github.io/awzeal/" aria-current="page">awzeal</a>
+  <a href="https://aitherium.github.io/aitheros-ui/">aitheros-ui</a>
+  <a href="https://github.com/Aitherium">github</a>
+  </nav>
+</body>
+</html>
