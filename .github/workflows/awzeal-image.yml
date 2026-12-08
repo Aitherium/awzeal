@@ -4,6 +4,7 @@ on:
   push:
     branches: [ai]
     paths: [aipack/**, image/**, src/Kernel/**, .github/workflows/awzeal-image.yml]
+    tags: ['v*']
   workflow_dispatch:
 
 permissions:
@@ -35,7 +36,7 @@ jobs:
           grep -qi "paris" smoke.log
 
       - name: Push to GHCR
-        if: github.ref == 'refs/heads/ai'
+        if: github.ref == 'refs/heads/ai' || startsWith(github.ref, 'refs/tags/v')
         run: |
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
           img=ghcr.io/aitherium/awzeal
@@ -43,3 +44,8 @@ jobs:
           docker tag awzeal:ci $img:sha-${GITHUB_SHA::12}
           docker push $img:latest
           docker push $img:sha-${GITHUB_SHA::12}
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            tag="${GITHUB_REF#refs/tags/}"
+            docker tag awzeal:ci "$img:$tag"
+            docker push "$img:$tag"
+          fi
