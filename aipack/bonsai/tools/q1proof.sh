@@ -1,4 +1,5 @@
 #!/bin/bash
+BONSAI_DIR="${AWZEAL_BONSAI_DIR:-$(cd "$(dirname "$0")/.." && pwd)}"
 # q1proof.sh <gguf> [ref only|run only] -- dense qwen3 (Bonsai Q1_0) parity.
 #   1. reference: a throwaway CPU llama-server from the PrismML fork image (prism-b12128, -ngl 0,
 #      one pinned core, loopback port), tools/ref_greedy.py for prompt ids + 8 greedy tokens and
@@ -7,7 +8,7 @@
 # The model is read from an ext4 copy under /root/zealos-ai/models (9p /mnt/d mmaps are I/O bound).
 set -uo pipefail
 SRC=$1; MODE=${2:-all}
-T=/mnt/c/AitherOS-Worktrees/zealos-ai/aipack/bonsai
+T=$BONSAI_DIR
 M=/root/zealos-ai/models
 mkdir -p $M
 G=$M/$(basename "$SRC")

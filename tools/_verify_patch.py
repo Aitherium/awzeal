@@ -2,6 +2,8 @@
 """Verify the b49 patch needles against the real source bytes (dry-run).
 The fork AFD4 == the stock's for the popup line — the chain runs the
 installed copies for stages 0-3 and the OSBuild copy for AFD4+."""
+from pathlib import Path
+
 tests = [
     ("src/Misc/Auto/AutoFullDistro4.ZC",
      b"PopUp(\"#include \\\"/Misc/Auto/AutoFullDistro5\\\"\");",
@@ -12,9 +14,10 @@ tests = [
      b"PopUp(\"#include \\\"/Misc/Auto/AutoFullDistro0\\\";\");",
      b"#include \"/Misc/Auto/AutoFullDistro0\";;Auto;;"),
 ]
-base = "/mnt/c/AitherOS-Fresh/ZealOS-AI/"
+
+base = Path(__file__).resolve().parents[1]
 for path, needle, repl in tests:
-    data = open(base + path, "rb").read()
+    data = (base / path).read_bytes()
     if needle in data:
         print(f"{path}: needle FOUND ({len(needle)}B); repl {len(repl)}B <= {len(needle)}B OK")
         patched = data.replace(needle, repl + b" " * (len(needle) - len(repl)))

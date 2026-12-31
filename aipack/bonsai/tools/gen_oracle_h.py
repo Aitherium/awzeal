@@ -19,9 +19,11 @@ import struct
 import sys
 from pathlib import Path
 
+import os
+
 HERE = Path(__file__).resolve().parent
 FIX = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(
-    "C:/AitherOS-Fresh/AitherOS/apps/AitherVeil/src/lib/bonsai-webgpu/kernels/__tests__/fixtures")
+    os.environ.get("AWZEAL_BONSAI_FIXTURES", str(HERE.parent / "tests" / "fixtures")))
 OUT = Path(sys.argv[2]) if len(sys.argv) > 2 else HERE.parent / "tests" / "oracle.h"
 
 
