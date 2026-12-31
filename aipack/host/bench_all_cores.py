@@ -19,11 +19,14 @@ import subprocess
 import sys
 import time
 
-REPO = r"C:\AitherOS-Fresh"
-VERBS = [sys.executable, rf"{REPO}\AitherOS\dev\tools\fleet_verbs.py"]
-WSLCONFIG = os.path.join(os.environ["USERPROFILE"], ".wslconfig")
-SYNC = "/mnt/c/AitherOS-Worktrees/zealos-ai/aipack/host/z.sh"
-SWEEP = "/root/zealos-ai/aipack/host/bench_sweep.sh"   # the synced copy: CRLF stripped
+from pathlib import Path
+
+_SCRIPT_DIR = Path(__file__).resolve().parent
+REPO = os.environ.get("AITHER_REPO", str(_SCRIPT_DIR.parents[1]))
+VERBS = [sys.executable, os.environ.get("AITHER_FLEET_VERBS", os.path.join(REPO, "dev", "tools", "fleet_verbs.py"))]
+WSLCONFIG = os.environ.get("WSLCONFIG", os.path.join(os.environ.get("USERPROFILE", os.path.expanduser("~")), ".wslconfig"))
+SYNC = os.environ.get("AWZEAL_SYNC_SH", str(_SCRIPT_DIR / "z.sh"))
+SWEEP = os.environ.get("AWZEAL_SWEEP_SH", "/root/zealos-ai/aipack/host/bench_sweep.sh")   # the synced copy: CRLF stripped
 ENV = dict(os.environ, AW_PLATFORM_FIRST_OK="1", MSYS_NO_PATHCONV="1")
 
 

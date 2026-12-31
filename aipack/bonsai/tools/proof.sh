@@ -1,13 +1,14 @@
 #!/bin/bash
+BONSAI_DIR="${AWZEAL_BONSAI_DIR:-$(cd "$(dirname "$0")/.." && pwd)}"
 # proof.sh -- build, then the two remaining proofs on Linux:
 #   1. the ZlBegin/ZlNext/ZlEnd session path (what the ZealOS glue calls), two turns
 #   2. the BZPARTS1 part-table path, model mmapped as separate parts cut where split_gguf.py cuts
 set -euo pipefail
-B=/mnt/c/AitherOS-Worktrees/zealos-ai/aipack/bonsai/bz.sh
+B=$BONSAI_DIR/bz.sh
 G=/srv/aither-models/bonsai2-27b/Ternary-Bonsai-2.5-27B-PQ2_0.gguf
 bash $B build | tail -6
-python3 /mnt/c/AitherOS-Worktrees/zealos-ai/aipack/bonsai/tools/split_gguf.py $G
-CUTS=$(python3 /mnt/c/AitherOS-Worktrees/zealos-ai/aipack/bonsai/tools/split_gguf.py $G --cuts)
+python3 $BONSAI_DIR/tools/split_gguf.py $G
+CUTS=$(python3 $BONSAI_DIR/tools/split_gguf.py $G --cuts)
 echo "== session"
 bash $B session "What is the capital of France?"
 echo "== parts BZ_CUTS=$CUTS"

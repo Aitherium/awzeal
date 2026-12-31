@@ -17,9 +17,11 @@ import subprocess
 import sys
 import time
 
-W = "/root/zealos-ai"
+from pathlib import Path
+
+W = os.environ.get("ZWORK", "/root/zealos-ai")
 RUN = os.environ.get("ZRUN", f"{W}/run")
-EVID = os.environ.get("ZEVID", "/mnt/c/AitherOS-Worktrees/zealos-ai/aipack/evidence")
+EVID = os.environ.get("ZEVID", str(Path(__file__).resolve().parent.parent / "evidence"))
 KEYS = {" ": "spc", "\n": "ret", ";": "semicolon", ":": "shift-semicolon", '"': "shift-apostrophe",
         "'": "apostrophe", "/": "slash", ".": "dot", ",": "comma", "(": "shift-9", ")": "shift-0",
         "_": "shift-minus", "-": "minus", "=": "equal", "+": "shift-equal", "?": "shift-slash",
@@ -40,13 +42,20 @@ def key(c: str) -> str:
 
 class Mon:
     def __init__(self, path: str):
+        connected = False
+        self.s = None
         for _ in range(100):
+            sock = socket.socket(socket.AF_UNIX)
             try:
-                self.s = socket.socket(socket.AF_UNIX)
-                self.s.connect(path)
+                sock.connect(path)
+                self.s = sock
+                connected = True
                 break
             except OSError:
+                sock.close()
                 time.sleep(0.1)
+        if not connected or self.s is None:
+            raise RuntimeError(f"timed out connecting to QEMU monitor socket: {path}")
         self.s.settimeout(5)
         self._drain()
 

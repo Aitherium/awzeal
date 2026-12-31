@@ -19,6 +19,8 @@ def main(src: str, dst: str, once: str) -> int:
     i = d.find(HEAD)
     while i >= 0:
         e = d.find(b"\x00", i)
+        if e < 0:
+            break
         if b"Install onto hard drive" in d[i:e]:
             hits.append((i, e))
         i = d.find(HEAD, i + 1)
@@ -32,9 +34,13 @@ def main(src: str, dst: str, once: str) -> int:
             return 1
         d[s:e] = new + b" " * (cap - len(new))
         print(f"patched Once.ZC body at 0x{s:x} ({len(new)}/{cap} B)")
-    open(dst, "wb").write(d)
+    with open(dst, "wb") as fh:
+        fh.write(d)
     return 0
 
 
 if __name__ == "__main__":
+    if len(sys.argv) != 4:
+        print("usage: patch_once.py <in.iso> <out.iso> <once.zc>", file=sys.stderr)
+        sys.exit(2)
     sys.exit(main(*sys.argv[1:4]))

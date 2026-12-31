@@ -6,7 +6,8 @@
 #   split <out dir> [part_mb]  split the GGUF at tensor boundaries for FAT32
 #   env BZ_GGUF (default the 27B; the 4B: tools/run4b.sh), BZ_CPU cpuset, BZ_THREADS, BZ_THINK
 set -euo pipefail
-SRC=${ZPACK_SRC:-/mnt/c/AitherOS-Worktrees/zealos-ai/aipack}
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+SRC=${ZPACK_SRC:-$(cd "$SCRIPT_DIR/.." && pwd)}
 W=${ZWORK:-/root/zealos-ai/bonsai}
 G=${BZ_GGUF:-/srv/aither-models/bonsai2-27b/Ternary-Bonsai-2.5-27B-PQ2_0.gguf}
 CPU=${BZ_CPU:-15}

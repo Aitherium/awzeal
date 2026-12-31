@@ -6,9 +6,12 @@ import re
 import sys
 from PIL import Image
 
+import os
+from pathlib import Path
+
 PPM = sys.argv[1]
-FONT = "/mnt/c/AitherOS-Fresh/ZealOS-AI/src/Kernel/FontStd.ZC"
-text = open(FONT, encoding="cp437").read()
+FONT = Path(os.environ.get("ZEALOS_FONT", str(Path(__file__).resolve().parents[1] / "src" / "Kernel" / "FontStd.ZC")))
+text = FONT.read_text(encoding="cp437")
 hexes = re.findall(r"0x([0-9A-Fa-f]{16})", text)
 
 

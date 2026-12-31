@@ -2,8 +2,9 @@
 set -e
 
 # Build from a clean Linux clone to avoid Windows encoding issues
-CLONE="/tmp/ZealOS-AI"
-WINSRC="/mnt/d/AitherOS-Fresh/ZealOS-AI/src"
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd -P)"
+CLONE="${ZEALOS_CLONE:-/tmp/ZealOS-AI}"
+WINSRC="${ZEALOS_SRC:-$(cd "$SCRIPT_DIR/.." && pwd -P)/src}"
 
 if [ ! -d "$CLONE" ]; then
     echo "ERROR: Clone not found at $CLONE"

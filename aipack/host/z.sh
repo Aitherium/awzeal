@@ -2,7 +2,8 @@
 # z.sh <verb> [args] -- sync the aipack from the worktree into awnix and run a step.
 #   sync | engine | disk | run <zctl actions...>
 set -euo pipefail
-SRC=${ZPACK_SRC:-/mnt/c/AitherOS-Worktrees/zealos-ai/aipack}
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+SRC=${ZPACK_SRC:-$(cd "$SCRIPT_DIR/.." && pwd)}
 W=${ZWORK:-/root/zealos-ai}
 rm -rf "$W/aipack" && cp -r "$SRC" "$W/aipack"
 find "$W/aipack" -name '*.sh' -exec sed -i 's/\r$//' {} +

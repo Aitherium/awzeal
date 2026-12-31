@@ -4,9 +4,10 @@
 # watch file; when the build unit exits, records the final state (unit
 # status + log tail). Survives the session (runs as a systemd transient
 # unit), so the session just reads the watch file.
-WATCH=/mnt/c/AitherOS-Fresh/ZealOS-AI/build/b51-watch.txt
-LOG=/mnt/c/AitherOS-Fresh/ZealOS-AI/build/b51-build.log
-BASE=/mnt/c/AitherOS-Fresh/ZealOS-AI/build/zealos-base.raw
+BUILD_DIR="${ZEALOS_BUILD_DIR:-$(cd "$(dirname "$0")" && pwd -P)}"
+WATCH="${BUILD_DIR}/b51-watch.txt"
+LOG="${BUILD_DIR}/b51-build.log"
+BASE="${BUILD_DIR}/zealos-base.raw"
 # each build run's temp dir is fresh — discover the newest vdisk. The
 # build unit's first ~10s are the zealbooter make; the format that creates
 # the vdisk comes after, so retry (a start-race once left the run unwatched).
@@ -42,5 +43,5 @@ done
 echo "=== $(date +%H:%M:%S) BUILD UNIT EXITED ===" >> "$WATCH"
 systemctl status zealos-b51 --no-pager -n 4 >> "$WATCH" 2>&1
 echo "--- build log tail ---" >> "$WATCH"
-tail -8 /mnt/c/AitherOS-Fresh/ZealOS-AI/build/b51-build.log >> "$WATCH" 2>&1
+tail -8 "$LOG" >> "$WATCH" 2>&1
 echo "watch done $(date +%H:%M:%S)" >> "$WATCH"

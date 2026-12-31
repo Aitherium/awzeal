@@ -121,12 +121,17 @@ mkdir -p "$TMPISODIR"
 # path) only if the mount is impossible (e.g. non-WSL Linux).
 SRC_MNT="$TMPDIR/src-cache-none"
 SRC_ROOT=""
-if sudo mkdir -p "$SRC_MNT" && sudo mount -t drvfs 'C:' "$SRC_MNT" -o cache=none 2>/dev/null; then
-    SRC_ROOT="$SRC_MNT/AitherOS-Fresh/ZealOS-AI/src"
+REPO_ROOT="$(cd .. && pwd -P)"
+if [ -n "${ZEALOS_SRC_ROOT:-}" ]; then
+    SRC_ROOT="$ZEALOS_SRC_ROOT"
+elif case "$REPO_ROOT" in /mnt/c/*) true ;; *) false ;; esac && \
+     sudo mkdir -p "$SRC_MNT" && sudo mount -t drvfs 'C:' "$SRC_MNT" -o cache=none 2>/dev/null; then
+    REL_C="${REPO_ROOT#/mnt/c/}"
+    SRC_ROOT="$SRC_MNT/$REL_C/src"
     echo "NOTE: source read through fresh cache=none drvfs mount (immune to 9p stale reads)"
 else
-    echo "WARNING: cache=none drvfs mount failed - falling back to ../src (9p cache CAN serve stale copies)" >&2
-    SRC_ROOT="$(cd .. && pwd -P)/src"
+    echo "WARNING: cache=none drvfs mount unavailable - using ../src" >&2
+    SRC_ROOT="$REPO_ROOT/src"
 fi
 
 echo "Building ZealBooter..."
